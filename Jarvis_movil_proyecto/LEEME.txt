@@ -1,0 +1,6 @@
+JARVIS MOVIL (Android 8 o superior: celulares y tablets)
+1. Sube todo el contenido de esta carpeta a un repositorio nuevo de GitHub (puede ser privado).
+2. Pestana Actions > "Compilar Jarvis Movil" > Run workflow. Al terminar (verde) descarga el artefacto JarvisMovil-apk, descomprimelo y pasa app-debug.apk al celular.
+3. Instala el APK (permite "instalar apps desconocidas"). Abre Jarvis Movil: escribe la direccion de la PC (la muestra jarvis_pc, ej. 192.168.1.50:8765), el PIN y un nombre para el equipo. Toca "Guardar y conectar".
+4. Toca "Permitir segundo plano (bateria)". Para detenerlo usa el boton SALIR o "Salir" en la notificacion.
+El celular y la PC deben estar en la misma red Wi-Fi. El panel tambien se abre desde el navegador: http://IP-DE-LA-PC:8765
