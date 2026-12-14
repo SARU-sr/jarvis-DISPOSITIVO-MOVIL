@@ -1,5 +1,6 @@
 package com.jarvis.movil
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -7,6 +8,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
@@ -18,6 +20,8 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.provider.ContactsContract
+import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.view.KeyEvent
 import org.json.JSONObject
@@ -202,6 +206,7 @@ class JarvisService : Service() {
     private fun ejecutar(c: JSONObject) {
         val accion = c.optString("accion")
         val valor = c.optString("valor")
+        val extra = c.optString("extra")
         when (accion) {
             "pausar_reanudar" -> tecla(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
             "siguiente" -> tecla(KeyEvent.KEYCODE_MEDIA_NEXT)
@@ -215,27 +220,100 @@ class JarvisService : Service() {
                 tts?.speak(valor.take(300), TextToSpeech.QUEUE_ADD, null, "jarvis")
             }
             "notificar" -> aviso(valor.take(200), null)
-            "abrir_url" -> {
-                if (valor.startsWith("http://") || valor.startsWith("https://")) {
-                    val i = Intent(Intent.ACTION_VIEW, Uri.parse(valor)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    val pi = PendingIntent.getActivity(this, idAviso, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-                    aviso("Toca para abrir: $valor", pi)
-                }
+            "abrir_url" -> if (valor.startsWith("http://") || valor.startsWith("https://")) {
+                lanzar(Intent(Intent.ACTION_VIEW, Uri.parse(valor)), "Toca para abrir: $valor")
             }
-            "abrir_app" -> {
-                val pm = packageManager
-                val principal = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-                val hallada = pm.queryIntentActivities(principal, 0)
-                    .firstOrNull { it.loadLabel(pm).toString().contains(valor, ignoreCase = true) }
-                if (hallada != null) {
-                    val i = pm.getLaunchIntentForPackage(hallada.activityInfo.packageName)
-                    if (i != null) {
-                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        val pi = PendingIntent.getActivity(this, idAviso, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-                        aviso("Toca para abrir " + hallada.loadLabel(pm), pi)
-                    }
+            "abrir_app" -> abrirApp(valor)
+            "enviar_whatsapp" -> enviarWhatsapp(valor, extra)
+            "tocar" -> if (JarvisAccesibilidad.instancia?.tocarTexto(listOf(valor)) != true) {
+                aviso("No pude tocar \"$valor\" (¿está activada la accesibilidad?)", null)
+            }
+            "escribir" -> if (JarvisAccesibilidad.instancia?.escribir(valor) != true) {
+                aviso("No pude escribir el texto (¿está activada la accesibilidad?)", null)
+            }
+            "atras" -> JarvisAccesibilidad.instancia?.atras()
+            "inicio" -> JarvisAccesibilidad.instancia?.inicio()
+        }
+    }
+
+    private fun lanzar(i: Intent, textoAviso: String) {
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (Settings.canDrawOverlays(this)) {
+            try {
+                startActivity(i)
+                return
+            } catch (e: Exception) {
+            }
+        }
+        val pi = PendingIntent.getActivity(this, idAviso, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        aviso(textoAviso, pi)
+    }
+
+    private fun abrirApp(nombre: String) {
+        val pm = packageManager
+        val principal = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val hallada = pm.queryIntentActivities(principal, 0)
+            .firstOrNull { it.loadLabel(pm).toString().contains(nombre, ignoreCase = true) }
+        if (hallada == null) {
+            aviso("No encontré la app: $nombre", null)
+            return
+        }
+        val i = pm.getLaunchIntentForPackage(hallada.activityInfo.packageName)
+        if (i != null) lanzar(i, "Toca para abrir " + hallada.loadLabel(pm))
+    }
+
+    // Devuelve un número solo si el contacto es único; si hay dudas NO se envía (evita mandarlo a otra persona).
+    private fun numeroDe(contacto: String): String? {
+        val digitos = contacto.filter { it.isDigit() }
+        if (digitos.length >= 10 && contacto.none { it.isLetter() }) {
+            return if (digitos.length == 10) "52$digitos" else digitos
+        }
+        if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) return null
+        val numeros = HashSet<String>()
+        val cur = contentResolver.query(
+            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+            arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER),
+            null, null, null
+        ) ?: return null
+        cur.use {
+            while (it.moveToNext()) {
+                val nombre = it.getString(0) ?: continue
+                if (nombre.lowercase().contains(contacto.lowercase())) {
+                    val d = (it.getString(1) ?: "").filter { ch -> ch.isDigit() }
+                    if (d.length >= 10) numeros.add(if (d.length == 10) "52$d" else d)
                 }
             }
         }
+        return if (numeros.size == 1) numeros.first() else null
+    }
+
+    private fun enviarWhatsapp(contacto: String, mensaje: String) {
+        if (mensaje.isEmpty()) return
+        val num = numeroDe(contacto)
+        if (num == null) {
+            aviso("No encontré un contacto único para: $contacto", null)
+            return
+        }
+        val texto = URLEncoder.encode(mensaje.take(1000), "UTF-8").replace("+", "%20")
+        val i = Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$num?text=$texto"))
+        i.setPackage("com.whatsapp")
+        lanzar(i, "Toca para abrir el chat de $contacto")
+        val acc = JarvisAccesibilidad.instancia
+        if (acc == null) {
+            aviso("Activa la accesibilidad de Jarvis para enviar solo", null)
+            return
+        }
+        for (k in 0 until 12) {
+            try {
+                Thread.sleep(1000)
+            } catch (e: InterruptedException) {
+                return
+            }
+            if (acc.tocarTexto(listOf("enviar", "send"))) {
+                Estado.texto = "Mensaje enviado a $contacto"
+                return
+            }
+        }
+        aviso("No pude pulsar Enviar en WhatsApp", null)
     }
 }

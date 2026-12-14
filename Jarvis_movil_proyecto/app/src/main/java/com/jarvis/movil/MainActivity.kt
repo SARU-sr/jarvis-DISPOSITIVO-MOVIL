@@ -91,6 +91,23 @@ class MainActivity : Activity() {
         }
         col.addView(bateria)
 
+        val acc = Button(this)
+        acc.text = "1) Activar accesibilidad de Jarvis"
+        acc.setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        col.addView(acc)
+
+        val sobre = Button(this)
+        sobre.text = "2) Permitir abrir apps (sobre otras apps)"
+        sobre.setOnClickListener {
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+        }
+        col.addView(sobre)
+
+        val cont = Button(this)
+        cont.text = "3) Permitir leer contactos"
+        cont.setOnClickListener { requestPermissions(arrayOf("android.permission.READ_CONTACTS"), 2) }
+        col.addView(cont)
+
         val salir = Button(this)
         salir.text = "SALIR (detener Jarvis Móvil)"
         salir.setOnClickListener {
@@ -111,7 +128,9 @@ class MainActivity : Activity() {
     }
 
     private fun refrescar() {
-        estado.text = "Estado: " + Estado.texto
+        estado.text = "Estado: " + Estado.texto +
+            "\nAccesibilidad: " + (if (JarvisAccesibilidad.instancia != null) "activa" else "NO activada") +
+            "\nSobre otras apps: " + (if (Settings.canDrawOverlays(this)) "permitido" else "NO permitido")
         ui.postDelayed({ refrescar() }, 1000)
     }
 
