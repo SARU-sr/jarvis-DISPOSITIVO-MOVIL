@@ -233,6 +233,9 @@ class JarvisService : Service() {
             }
             "atras" -> JarvisAccesibilidad.instancia?.atras()
             "inicio" -> JarvisAccesibilidad.instancia?.inicio()
+            "recientes" -> JarvisAccesibilidad.instancia?.recientes()
+            "desplazar" -> JarvisAccesibilidad.instancia?.desplazar(!valor.contains("arriba"))
+            "leer_pantalla" -> enviarResultado(JarvisAccesibilidad.instancia?.leerPantalla() ?: "(accesibilidad no activada)")
         }
     }
 
@@ -247,6 +250,31 @@ class JarvisService : Service() {
         }
         val pi = PendingIntent.getActivity(this, idAviso, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         aviso(textoAviso, pi)
+        // Sin permiso para abrir desde el fondo: la accesibilidad toca el aviso por ti.
+        val acc = JarvisAccesibilidad.instancia ?: return
+        try {
+            Thread.sleep(900)
+            acc.abrirNotificaciones()
+            Thread.sleep(1000)
+            if (!acc.tocarTexto(listOf(textoAviso))) acc.atras()
+        } catch (e: InterruptedException) {
+        }
+    }
+
+    private fun enviarResultado(texto: String) {
+        val p = getSharedPreferences("jarvis", Context.MODE_PRIVATE)
+        val dir = (p.getString("dir", "") ?: "").trim()
+        val pin = (p.getString("pin", "") ?: "").trim()
+        val nombre = (p.getString("nombre", "") ?: "").trim()
+        val url = URL("http://" + dir + "/api/resultado?device=" + URLEncoder.encode(nombre, "UTF-8") + "&pin=" + URLEncoder.encode(pin, "UTF-8"))
+        val c = url.openConnection() as HttpURLConnection
+        c.requestMethod = "POST"
+        c.doOutput = true
+        c.connectTimeout = 4000
+        c.readTimeout = 4000
+        c.outputStream.use { it.write(JSONObject().put("texto", texto).toString().toByteArray(Charsets.UTF_8)) }
+        c.responseCode
+        c.disconnect()
     }
 
     private fun abrirApp(nombre: String) {

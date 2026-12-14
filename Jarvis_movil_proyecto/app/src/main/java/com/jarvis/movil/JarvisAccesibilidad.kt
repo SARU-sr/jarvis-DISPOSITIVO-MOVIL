@@ -70,4 +70,43 @@ class JarvisAccesibilidad : AccessibilityService() {
     fun atras(): Boolean = performGlobalAction(GLOBAL_ACTION_BACK)
 
     fun inicio(): Boolean = performGlobalAction(GLOBAL_ACTION_HOME)
+
+    fun recientes(): Boolean = performGlobalAction(GLOBAL_ACTION_RECENTS)
+
+    fun abrirNotificaciones(): Boolean = performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
+
+    private fun desplazable(n: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        if (n.isScrollable) return n
+        for (i in 0 until n.childCount) {
+            val h = n.getChild(i) ?: continue
+            val r = desplazable(h)
+            if (r != null) return r
+        }
+        return null
+    }
+
+    fun desplazar(abajo: Boolean): Boolean {
+        val raiz = rootInActiveWindow ?: return false
+        val s = desplazable(raiz) ?: return false
+        return s.performAction(if (abajo) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
+    }
+
+    private fun recoger(n: AccessibilityNodeInfo, sb: StringBuilder) {
+        if (sb.length > 3000) return
+        if (!n.isPassword) {
+            val t = n.text?.toString() ?: n.contentDescription?.toString()
+            if (!t.isNullOrBlank()) sb.append(t.trim()).append(" | ")
+        }
+        for (i in 0 until n.childCount) {
+            val h = n.getChild(i) ?: continue
+            recoger(h, sb)
+        }
+    }
+
+    fun leerPantalla(): String {
+        val raiz = rootInActiveWindow ?: return ""
+        val sb = StringBuilder()
+        recoger(raiz, sb)
+        return sb.toString().take(3000)
+    }
 }
