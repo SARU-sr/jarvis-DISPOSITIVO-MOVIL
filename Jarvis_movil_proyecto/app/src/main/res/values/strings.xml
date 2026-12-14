@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desc_accesibilidad">Permite que Jarvis abra aplicaciones, toque botones y escriba texto cuando tú se lo pidas por voz, para usar el dispositivo sin manos. Solo actúa con órdenes que llegan desde tu computadora con tu PIN.</string>
+</resources>
