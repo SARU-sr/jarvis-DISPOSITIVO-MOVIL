@@ -72,6 +72,11 @@ class JarvisService : Service() {
             startForeground(1, n)
         }
         instancia = this
+        val dirMcp = (getSharedPreferences("jarvis", Context.MODE_PRIVATE).getString("mcp", "") ?: "").trim()
+        if (dirMcp != mcpActual || (dirMcp.isNotEmpty() && mcp == null)) {
+            mcpActual = dirMcp
+            iniciarMcp()
+        }
         if (!activo) {
             activo = true
             tts = TextToSpeech(this) { estado ->
@@ -108,6 +113,7 @@ class JarvisService : Service() {
         hilo?.interrupt()
         tts?.shutdown()
         instancia = null
+        mcp?.detener()
         ui.post { rec?.destroy(); rec = null }
         Estado.texto = "Detenido"
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -119,6 +125,7 @@ class JarvisService : Service() {
         hilo?.interrupt()
         tts?.shutdown()
         instancia = null
+        mcp?.detener()
         rec?.destroy()
         super.onDestroy()
     }
@@ -659,7 +666,30 @@ class JarvisService : Service() {
         return si && !no
     }
 
-    private fun herramientaLocal(n: String, a: JSONObject): String {
+    @Volatile private var mcp: McpCliente? = null
+    private var mcpActual = ""
+
+    fun herramientaMcp(n: String, a: JSONObject): String {
+        if (n == "registrar_conversacion") {
+            Estado.add("tu", "🎙 " + a.optString("pregunta").take(400))
+            Estado.add("jarvis", "🔊 " + a.optString("respuesta").take(600))
+            return "ok"
+        }
+        val nombre = if (n == "controlar_celular") "control" else n
+        return herramientaLocal(nombre, a, false)
+    }
+
+    fun iniciarMcp() {
+        val dir = (getSharedPreferences("jarvis", Context.MODE_PRIVATE).getString("mcp", "") ?: "").trim()
+        mcp?.detener()
+        mcp = null
+        if (dir.startsWith("wss://")) {
+            mcp = McpCliente(this, dir)
+            mcp?.iniciar()
+        }
+    }
+
+    private fun herramientaLocal(n: String, a: JSONObject, exigir: Boolean = true): String {
         val acc = JarvisAccesibilidad.instancia
         val sinAcc = "Falta activar la accesibilidad de Jarvis en Ajustes."
         return try {
@@ -680,7 +710,7 @@ class JarvisService : Service() {
                 "enviar_whatsapp" -> {
                     val contacto = a.optString("contacto")
                     val msg = a.optString("mensaje")
-                    if (confirmar("¿Envío a $contacto este mensaje: $msg? Di sí o no.")) {
+                    if (!exigir || confirmar("¿Envío a $contacto este mensaje: $msg? Di sí o no.")) {
                         enviarWhatsapp(contacto, msg)
                         "Mensaje enviado (si WhatsApp lo permitió)."
                     } else {

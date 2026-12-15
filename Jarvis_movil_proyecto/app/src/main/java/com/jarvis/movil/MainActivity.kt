@@ -210,6 +210,9 @@ class MainActivity : Activity() {
         val clave = campo("gemini", "Clave de Gemini (aistudio.google.com/apikey)", "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
         val modelo = campo("modelo", "Modelo (por defecto gemini-flash-latest)", "gemini-flash-latest", InputType.TYPE_CLASS_TEXT)
 
+        titulo("ESP32 DIRECTO AL TELÉFONO (sin PC)")
+        val mcp = campo("mcp", "Dirección MCP de xiaozhi.me (empieza con wss://) — no la compartas", "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+
         titulo("COMPUTADORA (opcional, para trabajar junto con la PC y el ESP32)")
         val dir = campo("dir", "Dirección de la PC (ejemplo 192.168.1.50:8765)", "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
         val pin = campo("pin", "PIN que muestra Jarvis en la PC", "", InputType.TYPE_CLASS_NUMBER)
@@ -219,6 +222,7 @@ class MainActivity : Activity() {
             prefs.edit()
                 .putString("gemini", clave.text.toString().trim())
                 .putString("modelo", modelo.text.toString().trim())
+                .putString("mcp", mcp.text.toString().trim())
                 .putString("dir", dir.text.toString().trim())
                 .putString("pin", pin.text.toString().trim())
                 .putString("nombre", nombre.text.toString().trim())
