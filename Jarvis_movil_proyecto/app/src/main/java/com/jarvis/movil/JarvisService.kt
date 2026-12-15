@@ -639,7 +639,20 @@ class JarvisService : Service() {
                     .put("system_instruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", SISTEMA))))
                     .put("contents", historial)
                     .put("tools", herramientasJson())
-                val r = gemini(clave, modelo, cuerpo)
+                var r: JSONObject? = null
+                var fallo: Exception? = null
+                for (intento in 0 until 3) {
+                    try {
+                        r = gemini(clave, modelo, cuerpo)
+                        break
+                    } catch (e: Exception) {
+                        fallo = e
+                        val m = e.message ?: ""
+                        if (!(m.contains("503") || m.contains("429") || m.contains("500"))) throw e
+                        Thread.sleep(2500L * (intento + 1))
+                    }
+                }
+                if (r == null) throw (fallo ?: RuntimeException("sin respuesta"))
                 val cand = r.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")
                 if (cand == null) {
                     responder("No pude pensar una respuesta. Intenta de nuevo.")
@@ -672,7 +685,7 @@ class JarvisService : Service() {
             responder("Hice lo que pude, pero me quedé sin pasos. Intenta pedirlo más sencillo.")
         } catch (e: Exception) {
             while (historial.length() > 0) historial.remove(0)
-            responder("Tuve un problema con la inteligencia artificial: " + (e.message ?: "error").take(120))
+            responder(if ((e.message ?: "").contains("503")) "Los servidores de Gemini están saturados. Intenta de nuevo en un momento." else "Tuve un problema con la inteligencia artificial: " + (e.message ?: "error").take(120))
         }
     }
 
