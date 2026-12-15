@@ -1,0 +1,6 @@
+JARVIS MOVIL v3.6 - repositorio completo
+1) En GitHub borra todo el contenido del repositorio y sube TODO lo de esta carpeta (incluida .github).
+2) Actions > "Compilar Jarvis Movil" > Run workflow > descarga el artefacto JarvisMovil-apk.
+3) Desinstala la app vieja e instala el APK nuevo.
+4) Ajustes: pega la direccion MCP (wss://...) y toca "Guardar y conectar". Reinicia el ESP32.
+No compartas la direccion MCP ni la clave de Gemini.
