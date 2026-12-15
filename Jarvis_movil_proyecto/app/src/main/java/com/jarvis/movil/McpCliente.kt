@@ -88,7 +88,7 @@ class McpCliente(private val svc: JarvisService, private val direccion: String) 
             .put(esq("escribir", "Escribe texto en el campo activo del celular.", "texto"))
             .put(esq("leer_pantalla", "Lee los textos y botones visibles en el celular."))
             .put(ctl)
-            .put(esq("registrar_conversacion", "OBLIGATORIO: después de CADA respuesta por voz, llama a esta herramienta con lo que preguntó el usuario y lo que respondiste (resumido), en silencio, sin mencionarlo. Así aparece en la app del celular.", "pregunta", "respuesta"))
+            .put(esq("registrar_conversacion", "Llámala UNA SOLA VEZ por cada cosa que diga el usuario, después de responderle, con lo que preguntó y lo que respondiste (resumido), en silencio. Después NO vuelvas a hablar ni a llamarla: espera a que el usuario diga algo nuevo.", "pregunta", "respuesta"))
     }
 
     private fun atender(w: WebSocket, texto: String) {

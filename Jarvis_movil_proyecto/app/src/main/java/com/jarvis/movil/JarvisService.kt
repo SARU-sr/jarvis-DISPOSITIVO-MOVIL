@@ -691,13 +691,23 @@ class JarvisService : Service() {
     }
 
     @Volatile private var mcp: McpCliente? = null
+    private var regUlt = ""
+    private var regT = 0L
+    private val regVeces = ArrayList<Long>()
     private var mcpActual = ""
 
     fun herramientaMcp(n: String, a: JSONObject): String {
         if (n == "registrar_conversacion") {
+            val par = a.optString("pregunta").trim().lowercase() + "|" + a.optString("respuesta").trim().lowercase()
+            val ahora = System.currentTimeMillis()
+            regVeces.removeAll { ahora - it > 20000 }
+            if ((par == regUlt && ahora - regT < 90000) || regVeces.size >= 3) return "Registrado. FIN: no respondas nada, no hables y no vuelvas a llamar esta herramienta hasta que el usuario diga algo nuevo."
+            regUlt = par
+            regT = ahora
+            regVeces.add(ahora)
             Estado.add("tu", "🎙 " + a.optString("pregunta").take(400))
             Estado.add("jarvis", "🔊 " + a.optString("respuesta").take(600))
-            return "ok"
+            return "Registrado. FIN: no respondas nada, no hables y no vuelvas a llamar esta herramienta hasta que el usuario diga algo nuevo."
         }
         val nombre = if (n == "controlar_celular") "control" else n
         return herramientaLocal(nombre, a, false)
