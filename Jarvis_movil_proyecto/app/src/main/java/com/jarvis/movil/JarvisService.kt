@@ -430,7 +430,11 @@ class JarvisService : Service() {
         ui.post { procesar(t) }
     }
 
+    @Volatile private var finHablaT = 0L
+    private val avisosSolo = ArrayList<Long>()
+
     private fun finHabla() {
+        finHablaT = System.currentTimeMillis()
         Estado.fase = "reposo"
         latch?.countDown()
         if (reanudar && manosLibres()) ui.post { escuchar() }
@@ -524,6 +528,11 @@ class JarvisService : Service() {
             respuestas.offer(t)
             return
         }
+        // Ignorar lo que se oye mientras Jarvis habla o justo después (eco de su propia voz)
+        if (Estado.fase == "hablando" || Estado.fase == "pensando" || System.currentTimeMillis() - finHablaT < 1200) {
+            reanudarEscucha()
+            return
+        }
         var texto = t
         val m = Regex("(?i)\\b(jarvis|yarvis|harvis|jarbis|yarbis|charvis|yarvi|jarvi|jarbi)\\b[,.]?\\s*").find(texto)
         if (m != null) {
@@ -535,7 +544,22 @@ class JarvisService : Service() {
         manual = false
         if (texto.isEmpty()) {
             Estado.add("tu", t)
-            responder("Hola, ¿en qué puedo ayudarte?")
+            val ahora = System.currentTimeMillis()
+            avisosSolo.add(ahora)
+            avisosSolo.removeAll { ahora - it > 20000 }
+            if (avisosSolo.size >= 3) {
+                avisosSolo.clear()
+                getSharedPreferences("jarvis", Context.MODE_PRIVATE).edit().putBoolean("manos_libres", false).apply()
+                rec?.cancel()
+                escuchando = false
+                Estado.fase = "reposo"
+                Estado.add("sistema", "Se detectó un bucle y apagué el modo manos libres. Actívalo de nuevo cuando quieras.")
+                return
+            }
+            // Solo dijo "Jarvis": escuchar la orden sin contestar en voz alta
+            manual = true
+            ventanaHasta = ahora + 9000
+            ui.postDelayed({ escuchar() }, 300)
             return
         }
         procesar(texto)
